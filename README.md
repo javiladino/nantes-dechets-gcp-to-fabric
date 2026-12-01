@@ -8,6 +8,23 @@ POC para practicar la migración de un pipeline de datos, sus logs y sus dashboa
 | Déchèteries / écopoints | 15 | sitios (lat/lon) |
 | Tonnages des déchèteries (2012‑2024) | 203 | tasa de valorización por flujo y año |
 
+### Origen de los datos (ingesta)
+Portal de datos abiertos de Nantes Métropole (plataforma Opendatasoft), **API Explore v2.1**, pública y sin autenticación. El prefijo `244400404` es el SIREN de Nantes Métropole. La ingesta (`gcp/ingestion/main.py`, `fabric/notebooks/01_ingest_api.py`) usa el endpoint **`/exports/json`**, que devuelve el dataset completo en una sola llamada (`/records` está paginado a 100 filas).
+
+Patrón: `https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/{dataset_id}/exports/json`
+
+| Nombre lógico (raw) | Ficha del dataset | Endpoint de ingesta |
+|---|---|---|
+| `colonnes_apport_volontaire` | [portal](https://data.nantesmetropole.fr/explore/dataset/244400404_localisation-des-colonnes-apports-volontaires-de-nantes-metropole/) | [exports/json](https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_localisation-des-colonnes-apports-volontaires-de-nantes-metropole/exports/json) |
+| `decheteries_ecopoints` | [portal](https://data.nantesmetropole.fr/explore/dataset/244400404_decheteries-ecopoints-nantes-metropole/) | [exports/json](https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_decheteries-ecopoints-nantes-metropole/exports/json) |
+| `tonnages_decheteries` | [portal](https://data.nantesmetropole.fr/explore/dataset/244400404_decheteries-ecopoints-nantes-metropole-tonnages/) | [exports/json](https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_decheteries-ecopoints-nantes-metropole-tonnages/exports/json) |
+
+Cada ejecución escribe `raw/<nombre_lógico>/ingestion_date=YYYY-MM-DD/<nombre_lógico>.ndjson` (partición Hive, idempotente: re-ejecutar el mismo día sobrescribe el mismo fichero).
+
+### Dashboards
+- **Looker Studio (GCP)**: [informe Nantes Déchets](https://datastudio.google.com/reporting/2d0c5f7f-8695-42e2-a655-809ed2353b86) — sobre `gold` y `ops_logs` en BigQuery; guía de construcción en [gcp/looker_studio/README.md](gcp/looker_studio/README.md).
+- **Power BI (Fabric)**: pendiente (Direct Lake sobre `gold`, medidas en `fabric/powerbi/medidas.dax`).
+
 ## Arquitectura en una imagen
 ```mermaid
 flowchart LR

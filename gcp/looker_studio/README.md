@@ -1,5 +1,7 @@
 # Dashboard Looker Studio — paso a paso (≈ 30 min)
 
+**Informe publicado:** https://datastudio.google.com/reporting/2d0c5f7f-8695-42e2-a655-809ed2353b86
+
 Objetivo: 3 páginas sobre `gold` y `ops_logs`, con los mismos KPI que luego se reconstruyen en Power BI
 (taux global **78,1 %**, **1 534 618 t**, **2 757** colonnes, **511** a > 3 km).
 
@@ -52,6 +54,17 @@ Objetivo: 3 páginas sobre `gold` y `ops_logs`, con los mismos KPI que luego se 
 ## Validación
 Sin filtros, los scorecards deben coincidir con `validation/expected_summary.csv`. Si no coinciden,
 revisar el tipo de agregación (SUM vs AVG) del campo antes que los datos: dbt ya está reconciliado.
+
+**Caso real en este POC:** el scorecard de taux mostraba **73,60 %** en vez de **78,09 %**. Causa: se usó
+la columna `taux_valorisation` con la agregación por defecto (`AVG`) = media de ratios por
+déchèterie-año, que da el mismo peso a un sitio de 500 t que a uno de 20 000 t. Comprobación en BigQuery:
+```sql
+SELECT ROUND(SUM(tonnes_valorisees)/SUM(tonnes_total), 4) AS sum_sum,     -- 0.7809 ✔
+       ROUND(AVG(taux_valorisation), 4)                    AS avg_ratio    -- 0.7360 ✘
+FROM gold.kpi_valorisation_annuelle;
+```
+Corrección: usar el campo calculado `Taux valorisation` (`SUM/SUM`). En Power BI el mismo error aparece
+si se arrastra la columna en vez de la medida `[Taux]`.
 
 ## Para la migración a Power BI
 Haz capturas de cada página y apunta cada campo calculado: es el **inventario** que se reconstruye en
