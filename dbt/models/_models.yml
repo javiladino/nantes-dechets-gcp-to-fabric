@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: stg_colonnes
+    description: Puntos de aporte voluntario, última foto, sin copias exactas. Clave técnica colonne_key.
+    columns:
+      - name: colonne_key
+        data_tests: [unique, not_null]
+      - name: id_colonne_metier
+        description: id_colonne, o id_colonne_ancien si el primero es nulo.
+        data_tests:
+          - not_null:
+              config: { severity: warn }
+      - name: type_dechet
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Verre', 'Ordure ménagère', 'Déchet recyclable', 'Papier-carton']
+      - name: lat
+        data_tests: [not_null]
+      - name: lon
+        data_tests: [not_null]
+
+  - name: stg_decheteries
+    columns:
+      - name: site_id
+        data_tests: [unique, not_null]
+      - name: nom
+        data_tests: [unique]
+
+  - name: int_tonnages_long
+    description: Tonnages en formato largo, con site_id y flag est_valorise (1/0).
+    data_tests:
+      - dbt_utils_free_unique_combination:
+          arguments:
+            columns: ['decheterie_ecopoint', 'annee', 'flux']
+    columns:
+      - name: site_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_decheteries')
+                field: site_id
+      - name: est_valorise
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+  - name: kpi_valorisation_annuelle
+    description: Tasa de valorización por año y sitio (página 1 del dashboard).
+  - name: tonnages_par_flux
+  - name: colonnes_par_commune
+  - name: colonnes_geo
+    description: Colonnes con déchèterie más cercana y densidad a 300 m (página 2, mapa).
+    columns:
+      - name: colonne_key
+        data_tests: [unique]
+  - name: dq_tonnages_non_mappes
+    description: Sitios de tonnages sin correspondencia en el referencial.

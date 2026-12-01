@@ -1,0 +1,28 @@
+version: 2
+
+# La misma "source" apunta a sitios distintos según el target:
+#   local    -> ficheros NDJSON (dbt-duckdb usa meta.external_location)
+#   bigquery -> external tables del dataset bronze (sobre GCS)
+#   fabric   -> tablas Delta bronze del Lakehouse lh_dechets (escritas por el notebook de ingesta)
+sources:
+  - name: bronze
+    database: "{{ 'lh_dechets' if target.type == 'fabric' else target.database }}"
+    schema: "{{ 'dbo' if target.type == 'fabric' else 'bronze' }}"
+    meta:
+      external_location: "read_json_auto('{{ env_var('RAW_PATH', '../data_local/raw') }}/{name}/*/*.ndjson', hive_partitioning = true)"
+    tables:
+      - name: colonnes_apport_volontaire
+        description: Puntos de aporte voluntario (colonnes) de Nantes Métropole. Trae id duplicados.
+        columns:
+          - name: id_colonne
+            data_tests:
+              - not_null:
+                  config:
+                    severity: warn   # 96 nulos conocidos: se tratan en stg_colonnes
+              - unique:
+                  config:
+                    severity: warn   # se SABE que hay duplicados: aviso, no bloqueo; tratado en stg_colonnes
+      - name: decheteries_ecopoints
+        description: Déchèteries y écopoints (15 sitios).
+      - name: tonnages_decheteries
+        description: Toneladas anuales por sitio, formato ancho (una columna por flujo).

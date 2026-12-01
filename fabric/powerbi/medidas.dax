@@ -1,0 +1,34 @@
+// Medidas DAX del semantic model (Direct Lake sobre el esquema gold del Warehouse, construido por dbt).
+// Equivalencias con los "calculated fields" de Looker Studio entre comentarios.
+
+// Looker: SUM(tonnes_total)
+Tonnes Total = SUM ( kpi_valorisation_annuelle[tonnes_total] )
+
+// Looker: SUM(tonnes_valorisees)
+Tonnes Valorisées = SUM ( kpi_valorisation_annuelle[tonnes_valorisees] )
+
+// Looker: SUM(tonnes_valorisees) / SUM(tonnes_total)   <- ¡NO promediar taux_valorisation! (media de ratios)
+Taux de Valorisation = DIVIDE ( [Tonnes Valorisées], [Tonnes Total] )
+
+// Variación interanual. Looker: comparación "periodo anterior" en el control de fecha.
+Tonnes Total N-1 =
+VAR _a = MAX ( kpi_valorisation_annuelle[annee] )
+RETURN CALCULATE ( [Tonnes Total], kpi_valorisation_annuelle[annee] = _a - 1 )
+
+Évolution % = DIVIDE ( [Tonnes Total] - [Tonnes Total N-1], [Tonnes Total N-1] )
+
+// Puntos de aporte
+Nb Colonnes = COUNTROWS ( colonnes_geo )
+Distance Moy. Déchèterie (m) = AVERAGE ( colonnes_geo[distance_decheterie_m] )
+Colonnes > 3 km = CALCULATE ( [Nb Colonnes], colonnes_geo[distance_decheterie_m] > 3000 )
+
+// Calidad de datos
+Tonnes Non Mappées = SUM ( dq_tonnages_non_mappes[tonnes] )
+
+// Observabilidad (tabla ops_pipeline_log)
+Dernier Run OK =
+VAR _last = CALCULATE ( MAX ( ops_pipeline_log[ts] ), ops_pipeline_log[message] = "run finished" )
+RETURN CALCULATE ( SELECTEDVALUE ( ops_pipeline_log[status] ),
+                   ops_pipeline_log[message] = "run finished", ops_pipeline_log[ts] = _last )
+Nb Erreurs = CALCULATE ( COUNTROWS ( ops_pipeline_log ), ops_pipeline_log[severity] = "ERROR" )
+Lignes Ingérées = SUM ( ops_pipeline_log[rows] )

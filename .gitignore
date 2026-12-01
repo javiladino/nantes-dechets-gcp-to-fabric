@@ -1,0 +1,31 @@
+# Entornos Python
+.venv/
+.venv-dbt/
+__pycache__/
+*.pyc
+
+# Datos locales y artefactos generados (se regeneran con la ingesta / dbt)
+data_local/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+logs/
+
+# Terraform: estado local (contiene IDs de recursos) y caché de providers.
+# .terraform.lock.hcl SÍ se versiona (fija las versiones de providers).
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+
+# Credenciales: nunca en el repo
+*.json.key
+*-key.json
+application_default_credentials.json
+.env
+
+# Sistema / IDE
+.DS_Store
+.vscode/
+.idea/
+dbt/.user.yml

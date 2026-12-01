@@ -1,0 +1,27 @@
+name: dechets_nantes
+version: "1.0.0"
+config-version: 2
+profile: dechets_nantes
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # (target local: la carpeta de NDJSON se define con la variable de entorno RAW_PATH)
+  # Supuesto de negocio (validar con negocio): flujos NO valorizados
+  flux_non_valorises: ["tout_venant", "amiante"]
+
+# Capas medallion -> esquemas (datasets en BigQuery, schemas en Fabric/DuckDB)
+models:
+  dechets_nantes:
+    staging:      { +schema: silver, +materialized: view }
+    intermediate: { +schema: silver, +materialized: table }
+    marts:        { +schema: gold,   +materialized: table }
+
+seeds:
+  dechets_nantes:
+    +schema: silver

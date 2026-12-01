@@ -1,0 +1,14 @@
+version: 2
+seeds:
+  - name: ref_decheterie_mapping
+    description: >
+      Correspondencia manual entre los nombres del dataset de tonnages y el referencial de sitios.
+      nom_referentiel vacío = sitio sin equivalente (pendiente de validar con negocio).
+    config:
+      # BigQuery no acepta varchar(n): STRING; DuckDB/Fabric: varchar(200)
+      column_types:
+        nom_tonnages: "{{ 'string' if target.type == 'bigquery' else 'varchar(200)' }}"
+        nom_referentiel: "{{ 'string' if target.type == 'bigquery' else 'varchar(200)' }}"
+    columns:
+      - name: nom_tonnages
+        data_tests: [unique, not_null]

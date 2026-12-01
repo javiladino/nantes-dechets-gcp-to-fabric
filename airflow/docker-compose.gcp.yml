@@ -1,0 +1,18 @@
+# Override para que Airflow local trabaje contra GCP (GCS + BigQuery) con tus credenciales ADC.
+# No se versiona ninguna clave: se monta el archivo ADC del host en solo lectura.
+#
+#   gcloud auth application-default login
+#   GCP_PROJECT=mi-proyecto docker compose -f docker-compose.yml -f docker-compose.gcp.yml up -d --build
+#
+# En producción (Composer): sin archivo de credenciales, la cuenta de servicio del entorno
+# (sa-dechets-pipeline) vía Workload Identity.
+services:
+  airflow:
+    environment:
+      DBT_TARGET: bigquery
+      GCP_PROJECT: ${GCP_PROJECT:?define GCP_PROJECT}
+      GOOGLE_CLOUD_PROJECT: ${GCP_PROJECT}
+      GCS_BUCKET: ${GCP_PROJECT}-dechets-raw
+      GOOGLE_APPLICATION_CREDENTIALS: /opt/gcp/adc.json
+    volumes:
+      - ${HOME}/.config/gcloud/application_default_credentials.json:/opt/gcp/adc.json:ro

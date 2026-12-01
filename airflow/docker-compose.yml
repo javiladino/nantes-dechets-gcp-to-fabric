@@ -1,0 +1,24 @@
+# Airflow local en un solo contenedor ("airflow standalone": api-server + scheduler + dag-processor
+# + triggerer + SQLite). Suficiente para desarrollo; en producción -> Cloud Composer, MWAA, Astronomer
+# o el "Apache Airflow Job" de Microsoft Fabric.
+#
+#   docker compose up -d --build      ->  http://localhost:8080
+services:
+  airflow:
+    build: .
+    command: standalone
+    ports: ["8080:8080"]
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"   # sin login (solo local)
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/project/airflow/dags
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: Europe/Paris
+      PROJECT_DIR: /opt/project
+      # Destino por defecto del DAG (local | bigquery). Para bigquery montar credenciales GCP:
+      DBT_TARGET: local
+      # GCP_PROJECT: mi-proyecto
+      # GCS_BUCKET: mi-proyecto-dechets-raw
+      # GOOGLE_APPLICATION_CREDENTIALS: /opt/gcp/key.json
+    volumes:
+      - ..:/opt/project                 # el repo completo: DAG, ingesta, dbt, validation
+      # - ~/.config/gcloud:/home/airflow/.config/gcloud:ro
