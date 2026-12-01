@@ -65,4 +65,4 @@ cd gcp/terraform && terraform init -backend=false && terraform validate
 - Desplegado en GCP (2026-11-30): Terraform apply, Cloud Build, Cloud Run Job, bronze, `dbt build --target bigquery` (27 PASS, 3 WARN, 0 ERROR), reconciliación BigQuery 0 KO; DAG en Airflow local con target=bigquery 7/7 OK (`validation/run_checks_bigquery.py`).
 - **No probado aún**: target `fabric`, Looker Studio, Power BI.
 - Airflow: `{{ ds }}` es la fecha lógica en UTC; un run del día D a las 05:00 de París procesa D-1.
-- Pendiente: inicializar git y publicar en GitHub (todavía no es un repositorio).
+- Git inicializado (rama `main`); pendiente publicar en GitHub. El estado de Terraform es local (no versionado).
