@@ -1,0 +1,33 @@
+# Un solo proyecto dbt, tres destinos. Migrar = cambiar --target.
+#   dbt build --target local     -> DuckDB en el portátil (sin cloud, para desarrollo y CI)
+#   dbt build --target bigquery  -> sistema origen (GCP)
+#   dbt build --target fabric    -> sistema destino (Fabric Warehouse, adaptador dbt-fabric)
+dechets_nantes:
+  target: "{{ env_var('DBT_TARGET', 'local') }}"
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data_local/dechets.duckdb') }}"
+      threads: 4
+
+    bigquery:
+      type: bigquery
+      method: oauth                # local: gcloud auth application-default login
+      # method: service-account    # Airflow/CI: keyfile o Workload Identity
+      project: "{{ env_var('GCP_PROJECT', 'mi-proyecto') }}"
+      dataset: dbt                 # prefijo; los modelos van a silver/gold (macro generate_schema_name)
+      location: europe-west9
+      threads: 4
+
+    fabric:
+      type: fabric
+      driver: "ODBC Driver 18 for SQL Server"
+      server: "{{ env_var('FABRIC_SQL_ENDPOINT', 'xxxx.datawarehouse.fabric.microsoft.com') }}"
+      port: 1433
+      database: wh_dechets         # Warehouse; lee bronze del Lakehouse lh_dechets (nombre a 3 partes)
+      schema: dbo
+      authentication: ServicePrincipal
+      tenant_id: "{{ env_var('AZURE_TENANT_ID', '') }}"
+      client_id: "{{ env_var('AZURE_CLIENT_ID', '') }}"
+      client_secret: "{{ env_var('AZURE_CLIENT_SECRET', '') }}"
+      threads: 4
