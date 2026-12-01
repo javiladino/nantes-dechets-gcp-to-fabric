@@ -63,6 +63,8 @@ cd gcp/terraform && terraform init -backend=false && terraform validate
 ## Estado
 - Probado: ingesta local, dbt target local, DAG completo en Airflow (7/7 tareas OK), reconciliación (0 KO), `terraform validate`, `dbt parse --target bigquery`.
 - Desplegado en GCP (2026-11-30): Terraform apply, Cloud Build, Cloud Run Job, bronze, `dbt build --target bigquery` (27 PASS, 3 WARN, 0 ERROR), reconciliación BigQuery 0 KO; DAG en Airflow local con target=bigquery 7/7 OK (`validation/run_checks_bigquery.py`).
-- **No probado aún**: target `fabric`, Looker Studio, Power BI.
+- Fabric (2026-12-01): notebook de ingesta → bronze Delta, `dbt build --target fabric` (27 PASS, 3 WARN, 0 ERROR), reconciliación BigQuery vs Fabric 0 KO (`validation/run_checks_fabric.py`). Looker Studio validado.
+- **Pendiente**: Data Pipeline de Fabric, Power BI.
+- Fabric: tras escribir Delta, el SQL endpoint tarda en sincronizar; forzar `refreshMetadata` antes de dbt.
 - Airflow: `{{ ds }}` es la fecha lógica en UTC; un run del día D a las 05:00 de París procesa D-1.
 - Git inicializado (rama `main`); pendiente publicar en GitHub. El estado de Terraform es local (no versionado).

@@ -16,10 +16,21 @@ Importar `notebooks/01_ingest_api.py`. Marcar la celda de parámetros (`run_date
 Escribe `Files/raw/...`, las tablas Delta **bronze** (`colonnes_apport_volontaire`, `decheteries_ecopoints`, `tonnages_decheteries`, con lat/lon aplanados) y `ops_pipeline_log`.
 
 ## 4. Warehouse + dbt (silver/gold)
-1. Crear **Warehouse** `wh_dechets` en el mismo workspace.
-2. Service Principal (Entra ID) con rol *Contributor* en el workspace; ODBC Driver 18 instalado donde corra dbt.
-3. `pip install dbt-fabric`, exportar `FABRIC_SQL_ENDPOINT`, `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`.
-4. `cd dbt && dbt build --profiles-dir . --target fabric` → crea los esquemas `silver` y `gold` en el Warehouse. Bronze se lee del Lakehouse por nombre a 3 partes (`lh_dechets.dbo.<tabla>`).
+1. Crear **Warehouse** `wh_dechets` en el mismo workspace y copiar su *SQL connection string*.
+2. En el equipo donde corre dbt: `pip install dbt-fabric` (usa el conector `mssql-python`, que trae su propio driver ODBC).
+3. Autenticación (`FABRIC_AUTH` en `profiles.yml`):
+   - **POC / local**: `az login --allow-no-subscriptions` y `FABRIC_AUTH=CLI`. Sin secretos.
+   - **CI / producción**: Service Principal (Entra ID) con rol *Contributor* en el workspace, `FABRIC_AUTH=ServicePrincipal` + `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`.
+4. Variables en un `.env` local no versionado (`DBT_TARGET=fabric`, `FABRIC_AUTH`, `FABRIC_SQL_ENDPOINT`), luego:
+   `set -a; source .env; set +a; cd dbt && dbt build --profiles-dir .` → esquemas `silver` y `gold` en el Warehouse.
+   Bronze se lee del Lakehouse por nombre a 3 partes (`lh_dechets.dbo.<tabla>`).
+
+### Problemas encontrados (y su solución)
+| Síntoma | Causa | Solución |
+|---|---|---|
+| `OpenSSL library could not be loaded` (macOS) | El driver ODBC que trae `mssql-python` solo busca OpenSSL en `/opt/homebrew/opt/openssl`, que Homebrew apunta a OpenSSL 4 (no soportado) | `brew install openssl@3` y `ln -sfn ../Cellar/openssl@3/<versión> /opt/homebrew/opt/openssl` (revertir: `brew link --overwrite openssl@4`) |
+| `Invalid object name 'lh_dechets.dbo.<tabla>'` justo después del notebook | El **SQL analytics endpoint** del Lakehouse sincroniza los metadatos Delta de forma **asíncrona** (aquí, ~6 min) | Forzar la sincronización antes de dbt: API REST `POST /v1/workspaces/{ws}/sqlEndpoints/{id}/refreshMetadata` (en el Data Pipeline: actividad *Web* o celda final del notebook) |
+| `ORDER BY items must appear in the select list…` en `dbt show` | `dbt show` añade `TOP … ORDER BY`, inválido sobre un `UNION` en T-SQL | Envolver la consulta en una subconsulta (`validation/run_checks_fabric.py`) |
 
 ## 4b. Orquestación
 - **Opción A (recomendada si el cliente ya usa Airflow)**: *Apache Airflow Job* de Fabric → subir `airflow/dags/` y lanzar el DAG con `target=fabric`. La tarea de ingesta dispara el notebook (API REST de Fabric "Run on demand item job" o el provider de Fabric para Airflow).
@@ -45,5 +56,9 @@ FROM ops_pipeline_log GROUP BY run_id ORDER BY started DESC;
 - **Activator**: regla sobre `ops_pipeline_log` (severity = ERROR) → email/Teams.
 
 ## 7. Validación
-Ejecutar `../validation/checks.sql` en el Warehouse (los nombres de tablas son los mismos gracias a dbt; solo `DOUBLE` → `FLOAT`), exportar a CSV y:
-`python ../validation/compare.py bq.csv fabric.csv --tol 0.005`
+```bash
+cd dbt && ../.venv-dbt/bin/python ../validation/run_checks_fabric.py ../data_local/fabric_checks.csv
+cd .. && GCP_PROJECT=<id> .venv-dbt/bin/python validation/run_checks_bigquery.py data_local/bq_checks.csv
+python3 validation/compare.py data_local/bq_checks.csv data_local/fabric_checks.csv --tol 0.005
+```
+Resultado del POC (2026-12-01): **0 métricas KO** entre BigQuery y Fabric (7/7 idénticas).
