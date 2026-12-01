@@ -69,6 +69,28 @@ for name in DATASETS:
                 .drop("geo_point_2d"))
     df.write.mode("overwrite").option("overwriteSchema", "true").saveAsTable(name)
 
+# Sincronizar el SQL analytics endpoint del Lakehouse ANTES de que dbt (Warehouse) lea bronze.
+# La sincronización Delta -> SQL endpoint es asíncrona (minutos): sin esto, dbt puede leer metadatos
+# atrasados o no ver las tablas ("Invalid object name"). API: POST .../sqlEndpoints/{id}/refreshMetadata
+from notebookutils import credentials, runtime  # noqa: E402
+
+FABRIC_API = "https://api.fabric.microsoft.com/v1"
+ctx = runtime.context
+ws_id, lh_id = ctx["currentWorkspaceId"], ctx["defaultLakehouseId"]
+hdr = {"Authorization": f"Bearer {credentials.getToken('pbi')}"}
+lh = requests.get(f"{FABRIC_API}/workspaces/{ws_id}/lakehouses/{lh_id}", headers=hdr, timeout=30).json()
+sql_ep = lh["properties"]["sqlEndpointProperties"]["id"]
+r = requests.post(f"{FABRIC_API}/workspaces/{ws_id}/sqlEndpoints/{sql_ep}/refreshMetadata",
+                  headers=hdr, json={}, timeout=120)
+if r.status_code == 202:  # operación larga: esperar a que termine
+    for _ in range(60):
+        time.sleep(int(r.headers.get("Retry-After", 5)))
+        st = requests.get(r.headers["Location"], headers=hdr, timeout=30).json()
+        if st.get("status") in ("Succeeded", "Failed"):
+            break
+r.raise_for_status() if r.status_code >= 400 else None
+log("INFO", "sql endpoint refreshed", status="SUCCESS")
+
 if failed:
     raise RuntimeError(f"{failed} dataset(s) en error")  # => la actividad del pipeline queda en Failed
 mssparkutils.notebook.exit(run_id)
