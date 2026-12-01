@@ -22,11 +22,13 @@ dechets_nantes:
     fabric:
       type: fabric
       driver: "ODBC Driver 18 for SQL Server"
-      server: "{{ env_var('FABRIC_SQL_ENDPOINT', 'xxxx.datawarehouse.fabric.microsoft.com') }}"
+      server: "{{ env_var('FABRIC_SQL_ENDPOINT', '<endpoint>.datawarehouse.fabric.microsoft.com') }}"
       port: 1433
       database: wh_dechets         # Warehouse; lee bronze del Lakehouse lh_dechets (nombre a 3 partes)
       schema: dbo
-      authentication: ServicePrincipal
+      # Local/POC: FABRIC_AUTH=CLI (token de `az login`, sin secretos).
+      # CI/producción: ServicePrincipal (Entra ID app con rol Contributor en el workspace).
+      authentication: "{{ env_var('FABRIC_AUTH', 'ServicePrincipal') }}"
       tenant_id: "{{ env_var('AZURE_TENANT_ID', '') }}"
       client_id: "{{ env_var('AZURE_CLIENT_ID', '') }}"
       client_secret: "{{ env_var('AZURE_CLIENT_SECRET', '') }}"
