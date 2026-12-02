@@ -1,91 +1,95 @@
-# Nantes Déchets — Pipeline de datos de residuos y migración GCP → Microsoft Fabric
+# Nantes Déchets — Migrating a data pipeline from GCP to Microsoft Fabric
 
-POC para practicar la migración de un pipeline de datos, sus logs y sus dashboards desde **Google Cloud Platform (BigQuery + Looker Studio)** hacia **Microsoft Fabric (Lakehouse/Warehouse + Power BI)**. Usa un **Modern Data Stack**: Airflow, dbt, Python, SQL y Spark donde aporta. Los datos son abiertos y reales, de **Nantes Métropole**:
+An end-to-end, **reconciled** migration of a real data pipeline — ingestion, transformations, orchestration, logs and dashboards — from **Google Cloud Platform** (Cloud Storage, BigQuery, Looker Studio) to **Microsoft Fabric** (Lakehouse, Warehouse, Data Pipeline, Power BI Direct Lake).
 
-| Dataset | Filas | Uso |
-|---|---|---|
-| Localisation des colonnes d'apport volontaire | 2 762 → 2 757 tras limpieza | mapa, densidad, distancia a déchèterie |
-| Déchèteries / écopoints | 15 | sitios (lat/lon) |
-| Tonnages des déchèteries (2012‑2024) | 203 | tasa de valorización por flujo y año |
+**Result:** both platforms produce the same numbers — **0 discrepancies on 7 control metrics**, checked at the dbt layer *and* in the Power BI semantic model.
 
-### Origen de los datos (ingesta)
-Portal de datos abiertos de Nantes Métropole (plataforma Opendatasoft), **API Explore v2.1**, pública y sin autenticación. El prefijo `244400404` es el SIREN de Nantes Métropole. La ingesta (`gcp/ingestion/main.py`, `fabric/notebooks/01_ingest_api.py`) usa el endpoint **`/exports/json`**, que devuelve el dataset completo en una sola llamada (`/records` está paginado a 100 filas).
+Built with a Modern Data Stack: **Python, SQL, dbt, Airflow, Terraform**, and **Spark** only where it adds value. The data is real open data from **Nantes Métropole** (France): voluntary drop-off waste containers, recycling centres and their tonnages since 2012.
 
-Patrón: `https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/{dataset_id}/exports/json`
+> 🇪🇸 Detailed documentation is in Spanish: [README.es.md](README.es.md) and [docs/](docs/).
 
-| Nombre lógico (raw) | Ficha del dataset | Endpoint de ingesta |
-|---|---|---|
-| `colonnes_apport_volontaire` | [portal](https://data.nantesmetropole.fr/explore/dataset/244400404_localisation-des-colonnes-apports-volontaires-de-nantes-metropole/) | [exports/json](https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_localisation-des-colonnes-apports-volontaires-de-nantes-metropole/exports/json) |
-| `decheteries_ecopoints` | [portal](https://data.nantesmetropole.fr/explore/dataset/244400404_decheteries-ecopoints-nantes-metropole/) | [exports/json](https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_decheteries-ecopoints-nantes-metropole/exports/json) |
-| `tonnages_decheteries` | [portal](https://data.nantesmetropole.fr/explore/dataset/244400404_decheteries-ecopoints-nantes-metropole-tonnages/) | [exports/json](https://data.nantesmetropole.fr/api/explore/v2.1/catalog/datasets/244400404_decheteries-ecopoints-nantes-metropole-tonnages/exports/json) |
-
-Cada ejecución escribe `raw/<nombre_lógico>/ingestion_date=YYYY-MM-DD/<nombre_lógico>.ndjson` (partición Hive, idempotente: re-ejecutar el mismo día sobrescribe el mismo fichero).
-
-### Dashboards
-- **Looker Studio (GCP)**: [informe Nantes Déchets](https://datastudio.google.com/reporting/2d0c5f7f-8695-42e2-a655-809ed2353b86) — sobre `gold` y `ops_logs` en BigQuery; guía de construcción en [gcp/looker_studio/README.md](gcp/looker_studio/README.md).
-- **Power BI (Fabric)**: informe `rpt_dechets` sobre el modelo semántico `sm_dechets` (Direct Lake sobre SQL del Warehouse, esquema `gold`), mismas 3 páginas que Looker; medidas en [fabric/powerbi/medidas.dax](fabric/powerbi/medidas.dax), guía en [fabric/README.md](fabric/README.md#6-power-bi-direct-lake).
-
-## Arquitectura en una imagen
+## Architecture
 ```mermaid
 flowchart LR
-    API[(API Nantes)] --> ING[Python ingesta]
-    subgraph AF[Airflow DAG · mismo en GCP y Fabric]
-        ING --> DBT[dbt seed · run · test]
-    end
-    subgraph GCP[GCP · origen]
-        GCS[(GCS raw)] --> BQ[(BigQuery<br/>bronze→silver→gold)] --> LS[Looker Studio]
+    API[(Nantes open data API)] --> ING[Python ingestion]
+    subgraph GCP[GCP · source]
+        GCS[(Cloud Storage<br/>raw JSON)] --> BQ[(BigQuery<br/>bronze → silver → gold)] --> LS[Looker Studio]
         LOG[Cloud Logging] --> BQL[(ops_logs)] --> LS
+        AF[Airflow DAG] -.orchestrates.-> ING
     end
-    subgraph FAB[Fabric · destino]
-        OL[(Lakehouse<br/>raw + bronze Delta)] --> WH[(Warehouse<br/>silver · gold)] --> PBI[Power BI Direct Lake]
-        OPS[(ops_pipeline_log)] --> PBI
+    subgraph FAB[Microsoft Fabric · target]
+        NB[PySpark notebook] --> OL[(Lakehouse<br/>raw + bronze Delta)] --> WH[(Warehouse<br/>silver · gold)] --> PBI[Power BI Direct Lake]
+        PL[Data Pipeline<br/>daily 05:00 Paris] -.orchestrates.-> NB
     end
     ING --> GCS & LOG
-    ING -.notebook PySpark.-> OL
-    DBT -- target bigquery --> BQ
+    API --> NB
+    DBT{{same dbt project}} -- target bigquery --> BQ
     DBT -- target fabric --> WH
-    GCS -. Shortcut .-> OL
 ```
 
-## Estructura
+| Layer | GCP (source) | Fabric (target) |
+|---|---|---|
+| Ingestion | Python on Cloud Run Job / Airflow task | PySpark notebook |
+| Raw / bronze | GCS (Hive-partitioned NDJSON) + BigQuery external tables | Lakehouse files + Delta tables |
+| Transformations | dbt → BigQuery | **same dbt project** → Fabric Warehouse (`dbt-fabric`), run by a native Fabric dbt job |
+| Orchestration | Airflow (Docker) | Fabric Data Pipeline (success/failure branches, e-mail alerts, schedule) |
+| Observability | Cloud Logging sink → BigQuery views | Delta log table → `gold.ops_runs_summary` |
+| BI | Looker Studio | Power BI, Direct Lake semantic model + DAX measures |
+| Infrastructure | Terraform | Fabric workspace items (pipeline definition versioned in `fabric/pipelines/`) |
+
+## Key design decisions
+- **Change as little as possible.** One dbt project, three targets (`local` DuckDB, `bigquery`, `fabric`). SQL dialect differences are isolated in [`dbt/macros/cross_db.sql`](dbt/macros/cross_db.sql) (geo distance, lat/lon extraction, unpivot).
+- **Fabric ingests from the source API, not from GCP.** GCP is only needed once, for historical data (OneLake shortcut or copy), so it can be decommissioned.
+- **Spark only where it pays off.** It is used to convert JSON into Delta in Fabric. With ~3,000 rows, transformations stay in SQL.
+- **Data quality as code.** dbt tests use `warn` for known source issues (null and duplicate ids) and `error` for business rules (the recovery rate must be in [0, 1]).
+- **Reconciliation as the migration acceptance test.** Portable SQL checks ([`validation/checks.sql`](validation/checks.sql)) run on each platform and are compared with a tolerance ([`validation/compare.py`](validation/compare.py)).
+
+## Results
+| Metric | Value (BigQuery = Fabric = Power BI) |
+|---|---|
+| Waste containers (after cleaning) | 2,757 |
+| Recycling centres | 15 |
+| Tonnage rows (2012–2024) | 203 |
+| Total tonnage | 1,534,618.53 t |
+| Recovery rate | **78.1 %** |
+| Mean distance to nearest recycling centre | 2,069 m |
+| Containers more than 3 km away | 511 |
+
+`dbt build`: 27 PASS · 3 WARN (known source quality issues) · 0 ERROR on every target.
+
+## Lessons learned
+1. **Average of ratios vs ratio of sums.** A dashboard showed a 73.6 % recovery rate instead of 78.1 %. The BI tool averaged a per-site ratio, which gives a small site the same weight as a large one. Reconciliation caught it. The fix is `SUM(recovered) / SUM(total)`, implemented as a DAX measure.
+2. **Unreliable source ids.** The container id has nulls and duplicates, sometimes on physically different containers. Deduplicating on it silently dropped 105 real containers. A technical key (a hash of id, type and coordinates) keeps them, and only exact copies are removed.
+3. **Fabric's SQL analytics endpoint syncs asynchronously.** Right after Spark writes Delta, dbt failed with `Invalid object name`. The notebook now forces a metadata refresh through the REST API before handing over to dbt.
+4. **Pipeline dependency semantics.** An *on completion* arrow runs downstream even after a failure. Two *on failure* arrows into a single alert are AND-ed, so the alert never fires. Use one alert per activity.
+
+## Repository layout
 ```
-airflow/                         DAG dechets_nantes_daily + Docker (Airflow 3.1, dbt en venv propio)
-dbt/                             proyecto dbt: 3 targets (local DuckDB · bigquery · fabric)
-  models/staging|intermediate|marts, seeds/, macros/cross_db.sql, tests/
-gcp/ingestion/                   ingesta Python (Cloud Run Job / tarea Airflow), logs JSON
-gcp/sql/                         external tables bronze + vistas de logs (lo único fuera de dbt)
-gcp/terraform/                   infra GCP (bucket, BQ, SA, Cloud Run Job, log sink, alerta)
-gcp/looker_studio/README.md      construcción del dashboard
-fabric/notebooks/01_ingest_api.py  PySpark: API → raw → bronze Delta + logs
-fabric/powerbi/medidas.dax       medidas DAX (equivalentes de campos calculados Looker)
-fabric/README.md                 puesta en marcha en Fabric (Lakehouse, Warehouse, dbt, Airflow Job)
-validation/                      referencia Python, checks SQL portables, comparador origen/destino
-docs/01..07                      arquitectura, flujo, mapeo, plan de migración, Q&A, Modern Data Stack
+airflow/         Airflow DAG (ingest → dbt test sources → seed → run → test → reconcile → docs) + Docker
+dbt/             dbt project: staging / intermediate (silver), marts (gold), seeds, tests, cross-db macros
+gcp/             ingestion (Cloud Run Job), BigQuery SQL, Terraform, Looker Studio guide
+fabric/          PySpark ingestion notebook, Data Pipeline definition, DAX measures, setup guide
+validation/      Python reference implementation, portable SQL checks, source/target comparator
+docs/            architecture, data flow, service mapping, migration plan, FAQ, stack rationale (Spanish)
 ```
 
-## Ruta de estudio recomendada
-1. **Pipeline completo en local, sin cloud (10 min)**
-   ```bash
-   cd airflow && docker compose up -d --build            # http://localhost:8080
-   docker compose exec airflow airflow dags test dechets_nantes_daily 2026-11-30
-   ```
-   Ejecuta ingesta → tests de fuente → seed → modelos → tests → reconciliación → docs. Mira los logs de cada tarea en la UI.
-   Sin Docker: `cd dbt && dbt build --profiles-dir . --target local` (con `pip install dbt-duckdb`).
-2. **Leer** docs/07 (stack y justificaciones), docs/01 → 02 (origen) y docs/03 → 04 → 05 (destino y migración).
-3. **GCP** (free trial): `PROJECT_ID=<tu-proyecto> gcp/deploy.sh`, luego el DAG con `target=bigquery`; dashboard Looker (gcp/looker_studio).
-   Prueba a forzar un error (por ejemplo, un dataset_id erróneo) y observa los reintentos, el log ERROR y que dbt no se ejecuta.
-4. **Fabric** (trial 60 días): `fabric/README.md` → `dbt build --target fabric`, informe Power BI.
-5. **Reconciliar**: `validation/checks.sql` en ambos lados → `validation/compare.py`.
-6. **Repasar** docs/06.
-7. Limpieza: `docker compose down` · `terraform -chdir=gcp/terraform destroy -var project_id=<tu-proyecto>`.
+## Run it locally (no cloud needed)
+```bash
+# Full pipeline in Airflow (ingestion → dbt → reconciliation)  ->  http://localhost:8080
+cd airflow && docker compose up -d --build
+docker compose exec airflow airflow dags test dechets_nantes_daily 2026-11-30
 
-## Números de referencia (2026‑11‑30, reconciliados Python ↔ dbt)
-2 757 colonnes · 15 déchèteries · 1 534 618 t (2012‑2024) · **tasa de valorización 78,1 %** · distancia media a déchèterie 2 069 m · 511 colonnes a > 3 km.
+# or dbt alone on DuckDB
+uv venv -p 3.12 .venv-dbt && VIRTUAL_ENV=.venv-dbt uv pip install dbt-core dbt-duckdb requests
+(cd gcp/ingestion && ../../.venv-dbt/bin/python main.py --local ../../data_local)
+cd dbt && ../.venv-dbt/bin/dbt build --profiles-dir . --target local
+```
+For cloud deployment, see [`gcp/deploy.sh`](gcp/deploy.sh) + [`gcp/terraform/`](gcp/terraform/) and [`fabric/README.md`](fabric/README.md).
 
-## Calidad de datos detectada por los tests dbt
-- 96 `id_colonne` nulos y 10 id repetidos (algunos son colonnes distintas) → clave técnica `colonne_key`.
-- Nombres de déchèteries distintos entre datasets → seed `ref_decheterie_mapping`. 3 sitios sin equivalente quedan visibles en `gold.dq_tonnages_non_mappes`.
-
-## Supuestos
-- Valorizado = todo flujo salvo `tout_venant` y `amiante` (var dbt `flux_non_valorises`, a validar con negocio).
-- Los 3 targets de dbt (`local`, `bigquery`, `fabric`) se han ejecutado contra cuentas reales; las salidas están reconciliadas (0 KO) en dbt, en Looker Studio y en el modelo semántico de Power BI.
+## Data source and licence
+- Data: **© Nantes Métropole**, published on [data.nantesmetropole.fr](https://data.nantesmetropole.fr) under the [Licence Ouverte / Open Licence (Etalab)](https://www.etalab.gouv.fr/licence-ouverte-open-licence). Extracted with the Opendatasoft Explore API v2.1 in November–December 2026. Datasets:
+  - [Localisation des colonnes d'apport volontaire](https://data.nantesmetropole.fr/explore/dataset/244400404_localisation-des-colonnes-apports-volontaires-de-nantes-metropole/)
+  - [Déchèteries / écopoints](https://data.nantesmetropole.fr/explore/dataset/244400404_decheteries-ecopoints-nantes-metropole/)
+  - [Tonnages des déchèteries](https://data.nantesmetropole.fr/explore/dataset/244400404_decheteries-ecopoints-nantes-metropole-tonnages/)
+- The derived figures and the "recovered" definition (every stream except general waste and asbestos) are this project's own assumptions, not official Nantes Métropole statistics.
+- Code: [MIT](LICENSE).

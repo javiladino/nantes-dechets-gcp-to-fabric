@@ -3,10 +3,10 @@
 Proyecto de portafolio: pipeline de datos de residuos de Nantes Métropole (datos abiertos) en GCP y su migración a Microsoft Fabric, con un Modern Data Stack (Airflow, dbt, Python, SQL, Spark donde aporta).
 
 ## Convenciones
-- Documentación y comentarios en **español**; nombres de datos en francés (vienen de la fuente).
+- Documentación y comentarios en **español**; nombres de datos en francés (vienen de la fuente). Excepción: `README.md` en **inglés** (cara pública); `README.es.md` es la versión española detallada.
 - Proyecto público: **no mencionar empresas ni clientes reales**, ni datos personales. Nombre del pipeline en logs: `nantes-dechets`.
 - Diagramas en Mermaid dentro de los `.md` de `docs/`.
-- Al cambiar una regla de negocio o un número de referencia, actualizar `README.md`, `docs/02_flujo_datos_gcp.md` y `docs/07_modern_data_stack.md`.
+- Al cambiar una regla de negocio o un número de referencia, actualizar `README.md`, `README.es.md`, `docs/02_flujo_datos_gcp.md` y `docs/07_modern_data_stack.md`.
 
 ## Comandos
 ```bash
