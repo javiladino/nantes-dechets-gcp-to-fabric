@@ -1,0 +1,13 @@
+version: 2
+
+# Logs de ejecución que escribe el notebook de ingesta (solo existe en Fabric).
+# En GCP el equivalente son las vistas ops_logs.v_* (gcp/sql/04_*), fuera de dbt.
+sources:
+  - name: ops
+    database: lh_dechets
+    schema: dbo
+    config:
+      enabled: "{{ target.type == 'fabric' }}"
+    tables:
+      - name: ops_pipeline_log
+        description: Una fila por evento de log (JSON aplanado) del notebook 01_ingest_api.
