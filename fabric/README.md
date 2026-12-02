@@ -43,7 +43,7 @@ Escribe `Files/raw/...`, las tablas Delta **bronze** (`colonnes_apport_volontair
 
 ## 4b. Orquestación
 - **Opción A (recomendada si el cliente ya usa Airflow)**: *Apache Airflow Job* de Fabric → subir `airflow/dags/` y lanzar el DAG con `target=fabric`. La tarea de ingesta dispara el notebook (API REST de Fabric "Run on demand item job" o el provider de Fabric para Airflow).
-- **Opción B (todo nativo)**: *Data Pipeline* con actividad Notebook `01_ingest_api` → actividad **dbt job** de Fabric (o notebook que ejecute dbt) → actividad Outlook/Teams en *On fail*. Schedule diario 05:00 "(UTC+01:00) Paris".
+- **Opción B (todo nativo, implementada)**: *Data Pipeline* `pl_dechets_daily` ([definición](pipelines/pl_dechets_daily.json)) con actividad Notebook `01_ingest_api` → actividad **dbt job** de Fabric (o notebook que ejecute dbt) → actividad Outlook/Teams en *On fail*. Schedule diario 05:00 "(UTC+01:00) Paris".
 
 ## 5. Power BI
 1. Warehouse → **New semantic model** → tablas de `gold` y `silver.stg_decheteries` (+ `ops_pipeline_log` del Lakehouse), modo **Direct Lake**.
@@ -71,3 +71,16 @@ cd .. && GCP_PROJECT=<id> .venv-dbt/bin/python validation/run_checks_bigquery.py
 python3 validation/compare.py data_local/bq_checks.csv data_local/fabric_checks.csv --tol 0.005
 ```
 Resultado del POC (2026-12-01): **0 métricas KO** entre BigQuery y Fabric (7/7 idénticas).
+
+## 5. Data Pipeline `pl_dechets_daily` (implementado)
+```
+ingest_api (Notebook, 1 reintento) ──✓ Succeeded──▶ dbt_build (dbt job, operación build)
+      │✗ Failed                                         │✗ Failed
+      ▼                                                 ▼
+alerta_ingesta (Office 365 Outlook)              alerta_dbt (Office 365 Outlook)
+```
+- Parámetro del notebook: `run_date = @formatDateTime(convertFromUtc(pipeline().TriggerTime, 'Romance Standard Time'), 'yyyy-MM-dd')` (equivalente a `{{ ds }}`, pero en hora de París).
+- Programación: diaria 05:00 (UTC+01:00) París, con fecha de fin (trial).
+- Conexiones (dbt job y Outlook) con OAuth: se crean desde *Conexión → Examinar todo*.
+- Trampas: la flecha azul **→** es *On completion* (dbt correría tras un fallo); usar **✓**. Dos ✗ hacia una misma alerta = AND → nunca salta; una alerta por actividad.
+- Resultado (2026-12-02): ingesta ~1 min 40 s, dbt ~7 min, `ops_pipeline_log` con el run, reconciliación BigQuery vs Fabric 0 KO.

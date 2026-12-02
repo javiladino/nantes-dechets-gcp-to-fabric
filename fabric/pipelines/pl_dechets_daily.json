@@ -1,0 +1,116 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "name": "ingest_api",
+        "type": "TridentNotebook",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 1,
+          "retryIntervalInSeconds": 60,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "notebookId": "<guid-1>",
+          "workspaceId": "<guid-2>",
+          "parameters": {
+            "run_date": {
+              "value": {
+                "value": "@formatDateTime(convertFromUtc(pipeline().TriggerTime, 'Romance Standard Time'), 'yyyy-MM-dd')",
+                "type": "Expression"
+              },
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "dbt_build",
+        "type": "InvokeDataBuildToolJob",
+        "dependsOn": [
+          {
+            "activity": "ingest_api",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "dataBuildToolJobId": "<guid-3>",
+          "workspaceId": "<guid-2>",
+          "operation": "build",
+          "threads": 4
+        },
+        "externalReferences": {
+          "connection": "<guid-4>"
+        }
+      },
+      {
+        "name": "alerta_ingesta",
+        "type": "Office365Email",
+        "dependsOn": [
+          {
+            "activity": "ingest_api",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "to": "<alertas@example.com>",
+          "subject": "[nantes-dechets] Fallo pipeline @{pipeline().RunId}",
+          "body": "Pipeline @{pipeline().Pipeline} falló el @{utcNow()}. Revisar Supervisión."
+        },
+        "externalReferences": {
+          "connection": "<guid-5>"
+        }
+      },
+      {
+        "name": "alerta_dbt",
+        "type": "Office365Email",
+        "dependsOn": [
+          {
+            "activity": "dbt_build",
+            "dependencyConditions": [
+              "Failed"
+            ]
+          }
+        ],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureOutput": false,
+          "secureInput": false
+        },
+        "typeProperties": {
+          "to": "<alertas@example.com>",
+          "subject": {
+            "value": "[nantes-dechets] Fallo dbt @{pipeline().RunId}",
+            "type": "Expression"
+          },
+          "body": "Pipeline @{pipeline().Pipeline} falló el @{utcNow()}. Revisar Supervisión."
+        },
+        "externalReferences": {
+          "connection": "<guid-5>"
+        }
+      }
+    ]
+  }
+}
