@@ -25,10 +25,11 @@ Colonnes > 3 km = CALCULATE ( [Nb Colonnes], colonnes_geo[distance_decheterie_m]
 // Calidad de datos
 Tonnes Non Mappées = SUM ( dq_tonnages_non_mappes[tonnes] )
 
-// Observabilidad (tabla ops_pipeline_log)
-Dernier Run OK =
-VAR _last = CALCULATE ( MAX ( ops_pipeline_log[ts] ), ops_pipeline_log[message] = "run finished" )
-RETURN CALCULATE ( SELECTEDVALUE ( ops_pipeline_log[status] ),
-                   ops_pipeline_log[message] = "run finished", ops_pipeline_log[ts] = _last )
-Nb Erreurs = CALCULATE ( COUNTROWS ( ops_pipeline_log ), ops_pipeline_log[severity] = "ERROR" )
-Lignes Ingérées = SUM ( ops_pipeline_log[rows] )
+// Observabilidad (gold.ops_runs_summary = equivalente de ops_logs.v_runs_summary; Looker página 3)
+Nb Runs = COUNTROWS ( ops_runs_summary )
+Dernier Run = MAX ( ops_runs_summary[started_at] )
+Statut Dernier Run =
+VAR _last = [Dernier Run]
+RETURN CALCULATE ( SELECTEDVALUE ( ops_runs_summary[status] ), ops_runs_summary[started_at] = _last )
+Nb Erreurs = SUM ( ops_runs_summary[nb_errors] )
+Lignes Ingérées = SUM ( ops_runs_summary[rows_ingested] )
