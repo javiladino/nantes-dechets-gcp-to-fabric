@@ -84,3 +84,13 @@ alerta_ingesta (Office 365 Outlook)              alerta_dbt (Office 365 Outlook)
 - Conexiones (dbt job y Outlook) con OAuth: se crean desde *Conexión → Examinar todo*.
 - Trampas: la flecha azul **→** es *On completion* (dbt correría tras un fallo); usar **✓**. Dos ✗ hacia una misma alerta = AND → nunca salta; una alerta por actividad.
 - Resultado (2026-12-02): ingesta ~1 min 40 s, dbt ~7 min, `ops_pipeline_log` con el run, reconciliación BigQuery vs Fabric 0 KO.
+
+## 6. Power BI (Direct Lake)
+1. Warehouse `wh_dechets` → **Nuevo modelo semántico** `sm_dechets`, modo **Direct Lake en SQL**, tablas de `gold` (incluida `ops_runs_summary`).
+   Un modelo Direct Lake lee de **un** elemento: por eso los logs del Lakehouse se resumen en `gold.ops_runs_summary` con dbt.
+2. Sin relaciones: las tablas gold ya están agregadas y cada visual usa una sola (como cada gráfico de Looker usa una fuente). En producción: modelo en estrella con dimensiones dbt (`dim_annee`, `dim_site`, `dim_commune`).
+3. Medidas: **Vista de consultas DAX** → bloque `DEFINE MEASURE … EVALUATE ROW(...)` con las medidas de `powerbi/medidas.dax` → comprobar los números → enlace *Actualizar modelo: agregar nueva medida* → **Actualizar modelo con cambios**.
+   Resultado: 1 534 618,53 t · 0,7809 · 2 757 · 2 069 m · 511 (= BigQuery y Looker).
+4. Propiedades: `annee` → *Resumir por: Ninguno*; `lat`/`lon` → *Ninguno* + categoría Latitud/Longitud; formatos (% con 1 decimal, miles).
+5. **Nuevo informe** `rpt_dechets`: páginas Valorisation · Points d'apport volontaire · Qualité & observabilité (ver `gcp/looker_studio/README.md`).
+   Regla: usar la medida `[Taux de Valorisation]`, nunca la columna `taux_valorisation` (media de ratios = 73,6 %).

@@ -23,7 +23,7 @@ Cada ejecución escribe `raw/<nombre_lógico>/ingestion_date=YYYY-MM-DD/<nombre_
 
 ### Dashboards
 - **Looker Studio (GCP)**: [informe Nantes Déchets](https://datastudio.google.com/reporting/2d0c5f7f-8695-42e2-a655-809ed2353b86) — sobre `gold` y `ops_logs` en BigQuery; guía de construcción en [gcp/looker_studio/README.md](gcp/looker_studio/README.md).
-- **Power BI (Fabric)**: pendiente (Direct Lake sobre `gold`, medidas en `fabric/powerbi/medidas.dax`).
+- **Power BI (Fabric)**: informe `rpt_dechets` sobre el modelo semántico `sm_dechets` (Direct Lake sobre SQL del Warehouse, esquema `gold`), mismas 3 páginas que Looker; medidas en [fabric/powerbi/medidas.dax](fabric/powerbi/medidas.dax), guía en [fabric/README.md](fabric/README.md#6-power-bi-direct-lake).
 
 ## Arquitectura en una imagen
 ```mermaid
@@ -88,4 +88,4 @@ docs/01..07                      arquitectura, flujo, mapeo, plan de migración,
 
 ## Supuestos
 - Valorizado = todo flujo salvo `tout_venant` y `amiante` (var dbt `flux_non_valorises`, a validar con negocio).
-- Los targets `bigquery` y `fabric` de dbt no se han ejecutado contra cuentas reales en este POC. Sí se han probado el target `local` (DuckDB) y el DAG completo en Airflow.
+- Los 3 targets de dbt (`local`, `bigquery`, `fabric`) se han ejecutado contra cuentas reales; las salidas están reconciliadas (0 KO) en dbt, en Looker Studio y en el modelo semántico de Power BI.
