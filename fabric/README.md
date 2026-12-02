@@ -32,6 +32,15 @@ Escribe `Files/raw/...`, las tablas Delta **bronze** (`colonnes_apport_volontair
 | `Invalid object name 'lh_dechets.dbo.<tabla>'` justo después del notebook | El **SQL analytics endpoint** del Lakehouse sincroniza los metadatos Delta de forma **asíncrona** (aquí, ~6 min) | Forzar la sincronización antes de dbt: API REST `POST /v1/workspaces/{ws}/sqlEndpoints/{id}/refreshMetadata` (en el Data Pipeline: actividad *Web* o celda final del notebook) |
 | `ORDER BY items must appear in the select list…` en `dbt show` | `dbt show` añade `TOP … ORDER BY`, inválido sobre un `UNION` en T-SQL | Envolver la consulta en una subconsulta (`validation/run_checks_fabric.py`) |
 
+## 4a. dbt dentro de Fabric (dbt job)
+- El **dbt job** de Fabric importa el proyecto desde GitHub y exige `dbt_project.yml` en la raíz del repo.
+  El proyecto vive en `dbt/`, así que se usa la rama espejo **`dbt-fabric`** (solo esa carpeta), regenerada
+  por el workflow `.github/workflows/sync-dbt-fabric.yml` en cada push a `main` que toque `dbt/`.
+- Autenticación GitHub: *classic personal access token* (requisito del dbt job). Repo público: solo lectura.
+- Perfil: lo define el dbt job en su UI (*dbt configurations*: Adapter = Data Warehouse, conexión `wh_dechets`);
+  `profiles.yml` del repo solo se usa en local / Airflow.
+- Runtime del dbt job: dbt-core 1.11 + dbt-fabric 1.10 (local: 1.12). El proyecto no usa nada específico de 1.12.
+
 ## 4b. Orquestación
 - **Opción A (recomendada si el cliente ya usa Airflow)**: *Apache Airflow Job* de Fabric → subir `airflow/dags/` y lanzar el DAG con `target=fabric`. La tarea de ingesta dispara el notebook (API REST de Fabric "Run on demand item job" o el provider de Fabric para Airflow).
 - **Opción B (todo nativo)**: *Data Pipeline* con actividad Notebook `01_ingest_api` → actividad **dbt job** de Fabric (o notebook que ejecute dbt) → actividad Outlook/Teams en *On fail*. Schedule diario 05:00 "(UTC+01:00) Paris".

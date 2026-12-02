@@ -1,0 +1,20 @@
+# El dbt job de Fabric exige dbt_project.yml en la RAÍZ del repo. El proyecto vive en dbt/,
+# así que esta rama espejo (dbt-fabric) contiene solo esa carpeta y se regenera en cada push a main.
+name: sync-dbt-fabric
+on:
+  push:
+    branches: [main]
+    paths: ["dbt/**"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Subtree split dbt/ -> dbt-fabric
+        run: |
+          git subtree split --prefix=dbt -b dbt-fabric
+          git push --force origin dbt-fabric
