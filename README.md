@@ -65,21 +65,34 @@ flowchart LR
 `dbt build`: 27 PASS · 3 WARN (known source quality issues) · 0 ERROR on every target.
 
 ## Screenshots
-The same three dashboard pages are rebuilt on each platform: **Valorisation**, **Points d'apport volontaire** and **Qualité & observabilité**.
+### GCP (source)
+| BigQuery: medallion datasets | Cloud Run Job: ingestion runs |
+|---|---|
+| ![BigQuery datasets bronze, silver, gold, ops_logs](docs/img/gcp_bigquery_datasets.png) | ![Cloud Run Job executions](docs/img/gcp_cloud_run_job.png) |
 
+**Airflow**: the 7-task DAG (ingest → dbt test sources → seed → run → test → reconcile → docs), all green.
+
+![Airflow DAG dechets_nantes_daily](docs/img/airflow_dag_graph.png)
+
+### Microsoft Fabric (target)
+| Workspace: every item of the solution | Ingestion notebook + Lakehouse (raw files partitioned by `ingestion_date`, bronze Delta tables) |
+|---|---|
+| ![Fabric workspace items](docs/img/fabric_workspace.png) | ![Fabric notebook and Lakehouse](docs/img/fabric_notebook_lakehouse.png) |
+
+| Data Pipeline: notebook → dbt job on success, one e-mail alert per activity on failure | Native dbt job: the same dbt project, read from GitHub, scheduled build |
+|---|---|
+| ![Fabric Data Pipeline](docs/img/fabric_data_pipeline.png) | ![Fabric dbt job run](docs/img/fabric_dbt_job_run.png) |
+
+**Power BI semantic model** (Direct Lake on the `gold` schema of the Warehouse):
+
+![Power BI semantic model](docs/img/powerbi_semantic_model.png)
+
+### Dashboards: the same three pages on both platforms
 | | Looker Studio (GCP) | Power BI Direct Lake (Fabric) |
 |---|---|---|
 | Valorisation | ![Looker Studio – Valorisation](docs/img/looker_1_valorisation.png) | ![Power BI – Valorisation](docs/img/powerbi_1_valorisation.png) |
 | Points d'apport volontaire | ![Looker Studio – Points d'apport volontaire](docs/img/looker_2_points_apport.png) | ![Power BI – Points d'apport volontaire](docs/img/powerbi_2_points_apport.png) |
 | Qualité & observabilité | ![Looker Studio – Qualité & observabilité](docs/img/looker_3_qualite.png) | ![Power BI – Qualité & observabilité](docs/img/powerbi_3_qualite.png) |
-
-**Fabric Data Pipeline**: the notebook runs first, then the dbt job on success, with one e-mail alert per activity on failure.
-
-![Fabric Data Pipeline](docs/img/fabric_data_pipeline.png)
-
-**Ingestion notebook and Lakehouse**: raw files are partitioned by `ingestion_date`, and the bronze tables are stored as Delta.
-
-![Fabric notebook and Lakehouse](docs/img/fabric_notebook_lakehouse.png)
 
 ## Lessons learned
 1. **Average of ratios vs ratio of sums.** A dashboard showed a 73.6 % recovery rate instead of 78.1 %. The BI tool averaged a per-site ratio, which gives a small site the same weight as a large one. Reconciliation caught it. The fix is `SUM(recovered) / SUM(total)`, implemented as a DAX measure.

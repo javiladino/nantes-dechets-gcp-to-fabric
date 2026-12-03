@@ -58,6 +58,10 @@ Alertas: log-based metric + alert policy → Activator sobre `ops_pipeline_log` 
 4. Seguridad: RLS si aplica; publicar en una **App** de Power BI para los usuarios.
 
 ## Fase 6 — Run paralelo y reconciliación
+
+![Reconciliación 0 KO](img/reconciliation_0_ko.png)
+*Reconciliación BigQuery vs Fabric: 0 diferencias en 7 métricas.*
+
 - Ambos pipelines corren N días. `validation/checks.sql` en ambos lados → `validation/compare.py` (falla si hay diferencias).
 - Diferencias aceptables documentadas (p.ej. `ST_DISTANCE` esferoide vs Haversine ≈ 0.3 %).
 - Criterios de aceptación firmados por negocio antes del cutover.

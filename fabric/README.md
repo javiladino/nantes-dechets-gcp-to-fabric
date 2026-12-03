@@ -33,6 +33,10 @@ Escribe `Files/raw/...`, las tablas Delta **bronze** (`colonnes_apport_volontair
 | `ORDER BY items must appear in the select list…` en `dbt show` | `dbt show` añade `TOP … ORDER BY`, inválido sobre un `UNION` en T-SQL | Envolver la consulta en una subconsulta (`validation/run_checks_fabric.py`) |
 
 ## 4a. dbt dentro de Fabric (dbt job)
+
+![dbt job en Fabric](../docs/img/fabric_dbt_job_run.png)
+*dbt job `dbt_dechets`: lee la rama dbt-fabric de GitHub, build correcto.*
+
 - El **dbt job** de Fabric importa el proyecto desde GitHub y exige `dbt_project.yml` en la raíz del repo.
   El proyecto vive en `dbt/`, así que se usa la rama espejo **`dbt-fabric`** (solo esa carpeta), regenerada
   por el workflow `.github/workflows/sync-dbt-fabric.yml` en cada push a `main` que toque `dbt/`.
@@ -73,6 +77,10 @@ python3 validation/compare.py data_local/bq_checks.csv data_local/fabric_checks.
 Resultado del POC (2026-12-01): **0 métricas KO** entre BigQuery y Fabric (7/7 idénticas).
 
 ## 5. Data Pipeline `pl_dechets_daily` (implementado)
+
+![Data Pipeline](../docs/img/fabric_data_pipeline.png)
+*pl_dechets_daily: ✓ hacia dbt, ✗ hacia una alerta por actividad.*
+
 ```
 ingest_api (Notebook, 1 reintento) ──✓ Succeeded──▶ dbt_build (dbt job, operación build)
       │✗ Failed                                         │✗ Failed
@@ -86,6 +94,14 @@ alerta_ingesta (Office 365 Outlook)              alerta_dbt (Office 365 Outlook)
 - Resultado (2026-12-02): ingesta ~1 min 40 s, dbt ~7 min, `ops_pipeline_log` con el run, reconciliación BigQuery vs Fabric 0 KO.
 
 ## 6. Power BI (Direct Lake)
+
+![Modelo semántico](../docs/img/powerbi_semantic_model.png)
+*Modelo semántico sm_dechets (Direct Lake sobre gold).*
+
+| Valorisation | Points d'apport | Qualité |
+|---|---|---|
+| ![](../docs/img/powerbi_1_valorisation.png) | ![](../docs/img/powerbi_2_points_apport.png) | ![](../docs/img/powerbi_3_qualite.png) |
+
 1. Warehouse `wh_dechets` → **Nuevo modelo semántico** `sm_dechets`, modo **Direct Lake en SQL**, tablas de `gold` (incluida `ops_runs_summary`).
    Un modelo Direct Lake lee de **un** elemento: por eso los logs del Lakehouse se resumen en `gold.ops_runs_summary` con dbt.
 2. Sin relaciones: las tablas gold ya están agregadas y cada visual usa una sola (como cada gráfico de Looker usa una fuente). En producción: modelo en estrella con dimensiones dbt (`dim_annee`, `dim_site`, `dim_commune`).

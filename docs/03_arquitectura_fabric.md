@@ -1,5 +1,12 @@
 # 3. Arquitectura destino — Microsoft Fabric
 
+![Workspace de Fabric](img/fabric_workspace.png)
+*Elementos del workspace: notebook, dbt job, Lakehouse (con su SQL endpoint), Data Pipeline, modelo semántico y Warehouse.*
+
+![Notebook y Lakehouse](img/fabric_notebook_lakehouse.png)
+*Notebook de ingesta: Files/raw particionado por ingestion_date y tablas bronze Delta.*
+
+
 ```mermaid
 flowchart LR
     API[(API Nantes Métropole)]

@@ -26,6 +26,9 @@ Objetivo: 3 páginas sobre `gold` y `ops_logs`, con los mismos KPI que luego se 
 > Para contar colonnes usar `COUNT(colonne_key)`, **no** `id_colonne_metier` (96 id nulos en la fuente).
 
 ## Página 1 · Valorisation
+
+![Página 1 · Valorisation](../../docs/img/looker_1_valorisation.png)
+
 | Visual | Fuente | Configuración |
 |---|---|---|
 | Scorecard "Tonnes total" | kpi_valorisation_annuelle | `tonnes_total` (SUM), formato compacto |
@@ -36,6 +39,9 @@ Objetivo: 3 páginas sobre `gold` y `ops_logs`, con los mismos KPI que luego se 
 | Controles | — | lista desplegable `annee` y `decheterie_ecopoint` (aplican a la página) |
 
 ## Página 2 · Points d'apport volontaire
+
+![Página 2 · Points d'apport volontaire](../../docs/img/looker_2_points_apport.png)
+
 | Visual | Fuente | Configuración |
 |---|---|---|
 | Google Maps (burbujas) | colonnes_geo | ubicación `Position`; color `type_dechet`; tooltip `adresse`, `decheterie_proche`, `distance_decheterie_m` |
@@ -45,6 +51,9 @@ Objetivo: 3 páginas sobre `gold` y `ops_logs`, con los mismos KPI que luego se 
 | Control | — | lista `commune`, lista `type_dechet` |
 
 ## Página 3 · Qualité & observabilité
+
+![Página 3 · Qualité & observabilité](../../docs/img/looker_3_qualite.png)
+
 | Visual | Fuente | Configuración |
 |---|---|---|
 | Tabla | ops_logs.v_runs_summary | `started_at`, `status`, `rows_ingested`, `nb_errors`, `nb_warnings`; orden `started_at` desc |

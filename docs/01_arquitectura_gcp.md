@@ -48,6 +48,13 @@ flowchart LR
 
 ## Componentes y por qué existen
 
+![Datasets de BigQuery](img/gcp_bigquery_datasets.png)
+*Datasets bronze (external tables), silver, gold y ops_logs en BigQuery.*
+
+![Cloud Run Job](img/gcp_cloud_run_job.png)
+*Cloud Run Job `dechets-ingestion`: ejecuciones correctas.*
+
+
 | Servicio | Rol en el pipeline | Depende de | Si falla… |
 |---|---|---|---|
 | **Airflow** (antes Cloud Scheduler) | Dispara la ingesta y después dbt | SA con `run.invoker` + `bigquery.jobUser` | Reintentos; si la ingesta falla, dbt **no** corre (antes: corría igual sobre datos viejos) |

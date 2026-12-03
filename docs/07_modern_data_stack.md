@@ -2,6 +2,10 @@
 
 ## Arquitectura con Airflow + dbt
 
+![DAG de Airflow](img/airflow_dag_graph.png)
+*DAG `dechets_nantes_daily`: 7 tareas en verde.*
+
+
 ```mermaid
 flowchart LR
     API[(API Nantes Métropole)]
