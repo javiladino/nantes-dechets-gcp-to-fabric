@@ -6,7 +6,7 @@ An end-to-end, **reconciled** migration of a real data pipeline — ingestion, t
 
 Built with a Modern Data Stack: **Python, SQL, dbt, Airflow, Terraform**, and **Spark** only where it adds value. The data is real open data from **Nantes Métropole** (France): voluntary drop-off waste containers, recycling centres and their tonnages since 2012.
 
-> 🇪🇸 Detailed documentation is in Spanish: [README.es.md](README.es.md) and [docs/](docs/).
+> 🇨🇴 Detailed documentation is in Spanish: [README.es.md](README.es.md) and [docs/](docs/).
 
 ## Architecture
 ![Architecture: GCP → Microsoft Fabric](docs/img/architecture.png)
