@@ -9,6 +9,10 @@ Built with a Modern Data Stack: **Python, SQL, dbt, Airflow, Terraform**, and **
 > 🇪🇸 Detailed documentation is in Spanish: [README.es.md](README.es.md) and [docs/](docs/).
 
 ## Architecture
+![Architecture: GCP → Microsoft Fabric](docs/img/architecture.png)
+
+<details><summary>Mermaid version</summary>
+
 ```mermaid
 flowchart LR
     API[(Nantes open data API)] --> ING[Python ingestion]
@@ -26,6 +30,7 @@ flowchart LR
     DBT{{same dbt project}} -- target bigquery --> BQ
     DBT -- target fabric --> WH
 ```
+</details>
 
 | Layer | GCP (source) | Fabric (target) |
 |---|---|---|
@@ -54,6 +59,8 @@ flowchart LR
 | Recovery rate | **78.1 %** |
 | Mean distance to nearest recycling centre | 2,069 m |
 | Containers more than 3 km away | 511 |
+
+![Reconciliation BigQuery vs Fabric: 0 KO](docs/img/reconciliation_0_ko.png)
 
 `dbt build`: 27 PASS · 3 WARN (known source quality issues) · 0 ERROR on every target.
 
